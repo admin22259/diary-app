@@ -1,0 +1,208 @@
+Index
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>يوميات المنصورة - أوفلاين</title>
+  <!-- تم دمج مكتبة البوتستراب روابط CDN، ليعمل التطبيق بالكامل أوفلاين بعد تثبيته يفضل تحويله عبر الأدوات المذكورة بالأسفل -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css">
+  <style>
+    body { background-color: #f4f6f9; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    .card { border: none; border-radius: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    .btn-day { margin: 5px; min-width: 90px; }
+    .form-control-lg { border-radius: 10px; }
+    .table-container { max-height: 300px; overflow-y: auto; }
+    @media (max-width: 576px) {
+      .container { padding: 10px; }
+      .card { border-radius: 10px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container my-4">
+  <div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+      
+      <!-- كارت الإدخال -->
+      <div class="card p-4 mb-4">
+        <h3 class="text-center text-primary mb-4 fw-bold">📝 إدخال يومية جديدة (بدون إنترنت)</h3>
+        
+        <form id="diaryForm" onsubmit="handleFormSubmit(event)">
+          
+          <!-- اختيار اليوم -->
+          <div class="mb-4">
+            <label class="form-label fw-bold">اختر اليوم:</label>
+            <div class="d-flex flex-wrap justify-content-center bg-light p-2 rounded border">
+              <input type="radio" class="btn-check" name="day" id="sat" value="السبت" required>
+              <label class="btn btn-outline-secondary btn-day" for="sat">السبت</label>
+              
+              <input type="radio" class="btn-check" name="day" id="sun" value="الاحد">
+              <label class="btn btn-outline-secondary btn-day" for="sun">الأحد</label>
+              
+              <input type="radio" class="btn-check" name="day" id="mon" value="الاثنين">
+              <label class="btn btn-outline-secondary btn-day" for="mon">الإثنين</label>
+              
+              <input type="radio" class="btn-check" name="day" id="tue" value="الثلاثاء">
+              <label class="btn btn-outline-secondary btn-day" for="tue">الثلاثاء</label>
+              
+              <input type="radio" class="btn-check" name="day" id="wed" value="الاربعاء">
+              <label class="btn btn-outline-secondary btn-day" for="wed">الأربعاء</label>
+              
+              <input type="radio" class="btn-check" name="day" id="thu" value="الخميس">
+              <label class="btn btn-outline-secondary btn-day" for="thu">الخميس</label>
+            </div>
+          </div>
+
+          <!-- حقل اليومية -->
+          <div class="mb-3">
+            <label for="daily" class="form-label fw-bold">اليوميه (المبلغ المستحق)</label>
+            <input type="number" class="form-control form-control-lg text-center" id="daily" placeholder="0.00" step="0.01" required>
+          </div>
+
+          <!-- حقل المستلم -->
+          <div class="mb-3">
+            <label for="received" class="form-label fw-bold">المستلم الفعلي</label>
+            <input type="number" class="form-control form-control-lg text-center text-success fw-bold" id="received" placeholder="0.00" step="0.01" required>
+          </div>
+
+          <!-- حقل مصاريف -->
+          <div class="mb-4">
+            <label class="form-label fw-bold">مصاريف</label>
+            <input type="number" class="form-control form-control-lg text-center text-danger" id="expenses" placeholder="0.00" step="0.01">
+          </div>
+
+          <button type="submit" id="submitBtn" class="btn btn-primary btn-lg w-100 fw-bold">حفظ في ذاكرة الهاتف 💾</button>
+        </form>
+        
+        <div id="statusMessage" class="alert mt-4 d-none text-center fw-bold" role="alert"></div>
+      </div>
+
+      <!-- كارت عرض البيانات المحفوظة محلياً -->
+      <div class="card p-3 mb-4">
+        <h5 class="fw-bold text-secondary mb-3 text-center">📊 البيانات المحفوظة على الجهاز</h5>
+        <div class="table-container border rounded mb-3">
+          <table class="table table-striped table-hover text-center mb-0" style="font-size: 14px;">
+            <thead class="table-dark sticky-top">
+              <tr>
+                <th>اليوم</th>
+                <th>المستحق</th>
+                <th>المستلم</th>
+                <th>المصاريف</th>
+                <th>الصافي</th>
+              </tr>
+            </thead>
+            <tbody id="dataTableBody">
+              <!-- البيانات تظهر هنا تلقائياً -->
+            </tbody>
+          </table>
+        </div>
+        <div class="d-flex gap-2">
+          <button onclick="exportToCSV()" class="btn btn-success w-100 fw-bold">تصدير إلى Excel 🟢</button>
+          <button onclick="clearAllData()" class="btn btn-danger w-50 fw-bold btn-sm">مسح الكل 🗑️</button>
+        </div>
+      </div>
+      
+    </div>
+  </div>
+</div>
+
+<script>
+  // تحميل البيانات عند فتح التطبيق
+  document.addEventListener('DOMContentLoaded', loadSavedData);
+
+  function handleFormSubmit(event) {
+    event.preventDefault();
+    
+    // تجميع البيانات
+    const day = document.querySelector('input[name="day"]:checked').value;
+    const daily = parseFloat(document.getElementById('daily').value);
+    const received = parseFloat(document.getElementById('received').value);
+    const expenses = parseFloat(document.getElementById('expenses').value || 0);
+    const net = received - expenses;
+    const date = new Date().toLocaleDateString('ar-EG');
+
+    const newRecord = { date, day, daily, received, expenses, net };
+
+    // جلب البيانات القديمة أو إنشاء مصفوفة جديدة
+    let savedRecords = JSON.parse(localStorage.getItem('diaryRecords')) || [];
+    savedRecords.push(newRecord);
+
+    // حفظ في ذاكرة الموبايل
+    localStorage.setItem('diaryRecords', JSON.stringify(savedRecords));
+
+    // تحديث الواجهة
+    showStatus("تم الحفظ محلياً بنجاح! 🚀", "alert-success");
+    document.getElementById('diaryForm').reset();
+    loadSavedData();
+  }
+
+  function loadSavedData() {
+    const savedRecords = JSON.parse(localStorage.getItem('diaryRecords')) || [];
+    const tbody = document.getElementById('dataTableBody');
+    tbody.innerHTML = '';
+
+    if(savedRecords.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="text-muted text-center">لا توجد بيانات محفوظة بعد.</td></tr>';
+      return;
+    }
+
+    // عرض البيانات بترتيب من الأحدث للأقدم
+    savedRecords.reverse().forEach(record => {
+      const row = `<tr>
+        <td>${record.day}</td>
+        <td>${record.daily}</td>
+        <td class="text-success fw-bold">${record.received}</td>
+        <td class="text-danger">${record.expenses}</td>
+        <td class="fw-bold">${record.net}</td>
+      </tr>`;
+      tbody.innerHTML += row;
+    });
+  }
+
+  function clearAllData() {
+    if (confirm("هل أنت متأكد من مسح جميع البيانات المخزنة على هذا الجهاز؟")) {
+      localStorage.removeItem('diaryRecords');
+      loadSavedData();
+      showStatus("تم مسح البيانات بنجاح", "alert-warning");
+    }
+  }
+
+  function exportToCSV() {
+    const savedRecords = JSON.parse(localStorage.getItem('diaryRecords')) || [];
+    if(savedRecords.length === 0) {
+      alert("لا توجد بيانات لتصديرها!");
+      return;
+    }
+
+    // تجهيز محتوى ملف Excel (CSV) يدعم اللغة العربية
+    let csvContent = "\uFEFF"; // كود لضمان ظهور اللغة العربية بشكل صحيح في Excel
+    csvContent += "التاريخ,اليوم,المبلغ المستحق,المستلم الفعلي,المصاريف,الصافي\n";
+
+    savedRecords.forEach(r => {
+      csvContent += `${r.date},${r.day},${r.daily},${r.received},${r.expenses},${r.net}\n`;
+    });
+
+    // إنشاء ملف للتحميل
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `يوميات_المنصورة_${new Date().toLocaleDateString()}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  function showStatus(msg, className) {
+    const statusMessage = document.getElementById('statusMessage');
+    statusMessage.className = `alert mt-4 text-center fw-bold ${className}`;
+    statusMessage.innerText = msg;
+    statusMessage.classList.remove('d-none');
+    setTimeout(() => statusMessage.classList.add('d-none'), 3000);
+  }
+</script>
+</body>
+</html>
